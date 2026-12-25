@@ -1,26 +1,40 @@
+import re
+
 from fastapi import FastAPI
-from pydantic import BaseModel
 from fastapi.middleware.cors import CORSMiddleware
+from pydantic import BaseModel, Field
 
-app = FastAPI()
+app = FastAPI(title="iassist-backend")
 
-# Habilitar CORS
+# Qualquer site pode chamar, sem cookies: a API não tem sessão.
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_credentials=False,
+    allow_methods=["GET", "POST"],
+    allow_headers=["Content-Type"],
 )
 
-class TextInput(BaseModel):
-    input: str
+# Palavra inteira: "pixel" não é Pix.
+PIX = re.compile(r"\bpix\b", re.IGNORECASE)
+RESUMO = re.compile(r"\bresumos?\b", re.IGNORECASE)
 
+
+class TextInput(BaseModel):
+    input: str = Field(max_length=2000)
+
+
+@app.get("/health")
+def health():
+    return {"status": "ok"}
+
+
+# As respostas são fixas, de demonstração. Nada aqui move dinheiro nem lê agenda,
+# e o texto precisa dizer isso.
 @app.post("/api/v1/intent/detect")
 def detect_intent(text: TextInput):
-    if "pix" in text.input.lower():
-        return {"intent": "enviar_pix", "response": "Pix de R$20 enviado para Felipe com sucesso."}
-    elif "resumo" in text.input.lower():
-        return {"intent": "resumo_dia", "response": "Hoje você tem reunião às 9h e um almoço às 13h."}
-    else:
-        return {"intent": "desconhecido", "response": "Desculpe, não entendi seu comando."}
+    if PIX.search(text.input):
+        return {"intent": "enviar_pix", "response": "Demonstração: nenhum Pix foi enviado."}
+    if RESUMO.search(text.input):
+        return {"intent": "resumo_dia", "response": "Demonstração: a agenda ainda não está ligada."}
+    return {"intent": "desconhecido", "response": "Desculpe, não entendi seu comando."}
